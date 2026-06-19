@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Blue Wave Daily Promos</title>
+<style>
+:root{--blue:#0057b8;--deep:#003a7a;--sky:#00a7e1;--gold:#ffd23f;--soft:#eef8ff;--dark:#08233f;--white:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:linear-gradient(180deg,#eaf8ff,#fff);color:var(--dark)}
+.page{max-width:540px;margin:auto;min-height:100vh;background:#fff;box-shadow:0 0 30px rgba(0,57,120,.15)}
+.header{background:linear-gradient(135deg,var(--deep),var(--blue));color:white;padding:18px;border-radius:0 0 28px 28px;text-align:center}
+.header h1{margin:6px 0;font-size:26px}.header p{margin:6px 0;color:#dff4ff}.wave{font-size:34px}
+.content{padding:16px}.card{background:var(--soft);border:1px solid #d9efff;border-radius:18px;padding:14px;margin:12px 0}
+.promo{background:white;border-left:5px solid var(--gold);border-radius:16px;padding:14px;margin:12px 0;box-shadow:0 4px 12px rgba(0,57,120,.08)}
+.promo h3{margin:0 0 8px;color:var(--blue)}.msg{font-size:16px;line-height:1.35}.meta{font-size:13px;color:#5c7184;margin-top:8px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.btn,a.btn{border:0;border-radius:14px;padding:12px;background:var(--blue);color:white;text-align:center;text-decoration:none;font-weight:bold;cursor:pointer}
+.btn.gold{background:linear-gradient(135deg,#f2b705,var(--gold));color:#08233f}.btn.dark{background:var(--deep)}
+.notice{font-size:14px;color:#5c7184;line-height:1.4}.empty{text-align:center;color:#5c7184;padding:24px}.toast{display:none;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#08233f;color:white;padding:12px 18px;border-radius:999px;z-index:99}
+.small{font-size:12px;color:#5c7184}.price{background:#fff8d6;border:1px solid #ffe48a;border-radius:16px;padding:12px;margin:12px 0}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="wave">🌊</div>
+    <h1>Blue Wave Daily Promos</h1>
+    <p>Short daily offers from local supporters</p>
+  </div>
+
+  <div class="content">
+    <div class="card">
+      <b>Today’s Active Promos</b>
+      <p class="notice">No images. Just quick sponsor messages, valid-until info, and a WhatsApp button.</p>
+    </div>
+
+    <div id="promoList" class="card"><div class="empty">Loading promos...</div></div>
+
+    <div class="price">
+      <b>Promo spot</b>
+      <p class="notice">XCG 3.30 per day. Minimum 3 days. Short message + clickable WhatsApp link.</p>
+    </div>
+
+    <div class="btnrow">
+      <button class="btn dark" onclick="goMain()">🏠 Main App</button>
+      <button class="btn gold" onclick="shareApp()">📤 Share</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbyWVP3ZJZ_Hxhx5U2dWrzfvWRlcfemc7oOj6-mCniVkW5Sci2cusBJFy6ydnkNO4-pg/exec";
+const MAIN_URL = "https://pracins360.github.io/BlueWave-WorldCup-2026-Tracker/";
+
+function get(o,...keys){for(const k of keys){if(o && o[k]!==undefined && o[k]!==null && o[k]!=="")return o[k]}return ""}
+function isActive(v){return v===true || String(v).toLowerCase()==="true" || String(v).toLowerCase()==="yes" || String(v)==="1"}
+function niceDate(v){if(!v)return ""; const d=new Date(v); if(!isNaN(d)) return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); return String(v)}
+function showToast(text){const t=document.getElementById('toast');t.textContent=text;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+function goMain(){window.location.href=MAIN_URL}
+
+async function loadPromos(){
+  const box=document.getElementById('promoList');
+  try{
+    const r=await fetch(API_URL+'?action=all');
+    const j=await r.json();
+    const raw=(j.promos || j.dailyPromo || []);
+    const promos=raw.map(p=>({
+      date:get(p,'Date','date'),
+      name:get(p,'BusinessName','SponsorName','Name','businessName'),
+      message:get(p,'PromoText','Message','Text','promoText'),
+      valid:get(p,'ValidUntil','EndDate','Valid','validUntil'),
+      link:get(p,'WhatsAppLink','Link','wa','WA'),
+      active:isActive(get(p,'Active','active'))
+    })).filter(p=>p.name && p.message && (p.active || get(p,'Active')===""));
+
+    if(!promos.length){box.innerHTML='<div class="empty">No active promos yet.</div>';return}
+    box.innerHTML=promos.map(p=>`<div class="promo">
+      <h3>${p.name}</h3>
+      <div class="msg">${p.message}</div>
+      <div class="meta">${p.date?('Date: '+niceDate(p.date)+'<br>'):''}${p.valid?('Valid until: '+p.valid):''}</div>
+      <div class="btnrow">
+        <a class="btn" href="${p.link || '#'}" target="_blank">WhatsApp</a>
+        <button class="btn dark" onclick="sharePromo('${encodeURIComponent(p.name)}','${encodeURIComponent(p.message)}')">Share</button>
+      </div>
+    </div>`).join('');
+  }catch(e){box.innerHTML='<div class="empty">Could not load promos.</div>'; console.error(e)}
+}
+async function sharePromo(n,m){
+  const text=decodeURIComponent(n)+': '+decodeURIComponent(m)+' — Blue Wave Daily Promos';
+  if(navigator.share){try{await navigator.share({title:'Blue Wave Daily Promos',text,url:location.href})}catch(e){}}
+  else{await navigator.clipboard.writeText(text+' '+location.href);showToast('Promo copied')}
+}
+async function shareApp(){
+  if(navigator.share){try{await navigator.share({title:'Blue Wave Daily Promos',text:'Check today’s Blue Wave promos',url:location.href})}catch(e){}}
+  else{await navigator.clipboard.writeText(location.href);showToast('Link copied')}
+}
+loadPromos();
+</script>
+</body>
+</html>
